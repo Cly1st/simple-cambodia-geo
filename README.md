@@ -49,6 +49,8 @@ https://YOUR_USERNAME.github.io/cambodia-geo-location/
 
 Replace `YOUR_USERNAME` with your GitHub username.
 
+Live demo: [click here](https://cly1st.github.io/simple-cambodia-geo/)
+
 ---
 
 ## 🛠 How It Works
