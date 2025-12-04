@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cambodia Geo Location Picker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, "Noto Sans Khmer", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app {
+      background: #ffffff;
+      padding: 1.5rem;
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 480px;
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 0.25rem;
+      font-size: 1.4rem;
+    }
+
+    .subtitle {
+      margin: 0 0 1rem;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+
+    .field {
+      margin-bottom: 0.75rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.9rem;
+      color: #374151;
+    }
+
+    select {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid #d1d5db;
+      font-size: 0.95rem;
+      background: #f9fafb;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+      background: #ffffff;
+    }
+
+    select:disabled {
+      background: #e5e7eb;
+      cursor: not-allowed;
+    }
+
+    .result {
+      margin-top: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 70px;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid #d1d5db;
+      resize: vertical;
+      font-size: 0.95rem;
+      background: #f9fafb;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: #3b82f6;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    button:hover {
+      background: #2563eb;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .status {
+      font-size: 0.85rem;
+      color: #059669;
+    }
+
+    .helper {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>ជ្រើសរើសទីតាំងកម្ពុជា</h1>
+    <p class="subtitle">ខេត្ត → ស្រុក/ខណ្ឌ → ឃុំ/សង្កាត់ → ភូមិ</p>
+
+    <div class="field">
+      <label for="province">ខេត្ត / រាជធានី</label>
+      <select id="province">
+        <option value="">-- ជ្រើសរើសខេត្ត --</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="district">ស្រុក / ខណ្ឌ</label>
+      <select id="district" disabled>
+        <option value="">-- ជ្រើសរើសស្រុក / ខណ្ឌ --</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="commune">ឃុំ / សង្កាត់</label>
+      <select id="commune" disabled>
+        <option value="">-- ជ្រើសរើសឃុំ / សង្កាត់ --</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="village">ភូមិ</label>
+      <select id="village" disabled>
+        <option value="">-- ជ្រើសរើសភូមិ --</option>
+      </select>
+      <div class="helper">🔎 ជ្រើសរើសទាំង ៤ ដើម្បីបង្ហាញទីតាំងពេញលេញ។</div>
+    </div>
+
+    <div class="result">
+      <label for="location-text">Location text</label>
+      <textarea id="location-text" readonly placeholder="ទីតាំងរបស់អ្នកនឹងបង្ហាញទីនេះ"></textarea>
+      <div class="actions">
+        <button id="copy-btn" type="button">
+          📋 ចម្លង
+        </button>
+        <span id="copy-status" class="status"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORTANT: use type="module" so we can import from pumi -->
+  <script type="module">
+    // Import data from the pumi library (GitHub: seanghay/pumi-js, npm: pumi)
+    // Docs show this exact browser usage pattern. :contentReference[oaicite:1]{index=1}
+    const {
+      provinces,
+      districts,
+      communes,
+      villages,
+    } = await import("https://unpkg.com/pumi@1.0.3/dist/main.mjs");
+
+    // ---- DOM Elements ----
+    const provinceSelect = document.getElementById("province");
+    const districtSelect = document.getElementById("district");
+    const communeSelect = document.getElementById("commune");
+    const villageSelect = document.getElementById("village");
+    const locationText = document.getElementById("location-text");
+    const copyBtn = document.getElementById("copy-btn");
+    const copyStatus = document.getElementById("copy-status");
+
+    // Keep everything in memory
+    const provincesData = provinces;
+    const districtsData = districts;
+    const communesData = communes;
+    const villagesData = villages;
+
+    // ---- Helpers ----
+    function resetSelect(selectEl, placeholderText) {
+      selectEl.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = placeholderText;
+      selectEl.appendChild(placeholder);
+    }
+
+    function updateLocationText() {
+      const provId = provinceSelect.value;
+      const distId = districtSelect.value;
+      const comId = communeSelect.value;
+      const vilId = villageSelect.value;
+
+      if (!provId || !distId || !comId || !vilId) {
+        locationText.value = "";
+        return;
+      }
+
+      const prov = provincesData.find((p) => p.id === provId);
+      const dist = districtsData.find((d) => d.id === distId);
+      const com = communesData.find((c) => c.id === comId);
+      const vil = villagesData.find((v) => v.id === vilId);
+
+      if (!prov || !dist || !com || !vil) {
+        locationText.value = "";
+        return;
+      }
+
+      // Use Khmer unit names from data if available, fallback to generic labels
+      const provUnit = (prov.unit && prov.unit.km) || "ខេត្ត/រាជធានី";
+      const distUnit = (dist.unit && dist.unit.km) || "ស្រុក/ខណ្ឌ";
+      const comUnit = (com.unit && com.unit.km) || "ឃុំ/សង្កាត់";
+      const vilUnit = (vil.unit && vil.unit.km) || "ភូមិ";
+
+      const text =
+        `${vilUnit}${vil.name.km} ` +
+        `${comUnit}${com.name.km} ` +
+        `${distUnit}${dist.name.km} ` +
+        `${provUnit}${prov.name.km}`;
+
+      locationText.value = text;
+    }
+
+    function initProvinces() {
+      // Sort by Khmer name for nicer UX
+      const sorted = [...provincesData].sort((a, b) =>
+        a.name.km.localeCompare(b.name.km)
+      );
+
+      sorted.forEach((prov) => {
+        const opt = document.createElement("option");
+        opt.value = prov.id; // use ID for relationship
+        opt.textContent = `${prov.name.km} (${prov.name.latin})`;
+        provinceSelect.appendChild(opt);
+      });
+    }
+
+    // ---- Event Listeners ----
+    provinceSelect.addEventListener("change", () => {
+      const provId = provinceSelect.value;
+
+      resetSelect(districtSelect, "-- ជ្រើសរើសស្រុក / ខណ្ឌ --");
+      resetSelect(communeSelect, "-- ជ្រើសរើសឃុំ / សង្កាត់ --");
+      resetSelect(villageSelect, "-- ជ្រើសរើសភូមិ --");
+
+      districtSelect.disabled = true;
+      communeSelect.disabled = true;
+      villageSelect.disabled = true;
+
+      if (!provId) {
+        updateLocationText();
+        return;
+      }
+
+      const filteredDistricts = districtsData
+        .filter((d) => d.parent === provId)
+        .sort((a, b) => a.name.km.localeCompare(b.name.km));
+
+      filteredDistricts.forEach((dist) => {
+        const opt = document.createElement("option");
+        opt.value = dist.id;
+        opt.textContent = `${dist.name.km} (${dist.name.latin})`;
+        districtSelect.appendChild(opt);
+      });
+
+      districtSelect.disabled = filteredDistricts.length === 0;
+      updateLocationText();
+    });
+
+    districtSelect.addEventListener("change", () => {
+      const distId = districtSelect.value;
+
+      resetSelect(communeSelect, "-- ជ្រើសរើសឃុំ / សង្កាត់ --");
+      resetSelect(villageSelect, "-- ជ្រើសរើសភូមិ --");
+      communeSelect.disabled = true;
+      villageSelect.disabled = true;
+
+      if (!distId) {
+        updateLocationText();
+        return;
+      }
+
+      const filteredCommunes = communesData
+        .filter((c) => c.parent === distId)
+        .sort((a, b) => a.name.km.localeCompare(b.name.km));
+
+      filteredCommunes.forEach((com) => {
+        const opt = document.createElement("option");
+        opt.value = com.id;
+        opt.textContent = `${com.name.km} (${com.name.latin})`;
+        communeSelect.appendChild(opt);
+      });
+
+      communeSelect.disabled = filteredCommunes.length === 0;
+      updateLocationText();
+    });
+
+    communeSelect.addEventListener("change", () => {
+      const comId = communeSelect.value;
+
+      resetSelect(villageSelect, "-- ជ្រើសរើសភូមិ --");
+      villageSelect.disabled = true;
+
+      if (!comId) {
+        updateLocationText();
+        return;
+      }
+
+      const filteredVillages = villagesData
+        .filter((v) => v.parent === comId)
+        .sort((a, b) => a.name.km.localeCompare(b.name.km));
+
+      filteredVillages.forEach((vil) => {
+        const opt = document.createElement("option");
+        opt.value = vil.id;
+        opt.textContent = vil.name.km;
+        villageSelect.appendChild(opt);
+      });
+
+      villageSelect.disabled = filteredVillages.length === 0;
+      updateLocationText();
+    });
+
+    villageSelect.addEventListener("change", updateLocationText);
+
+    copyBtn.addEventListener("click", async () => {
+      const text = locationText.value.trim();
+      if (!text) return;
+
+      copyStatus.textContent = "";
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          // Fallback for older browsers
+          locationText.select();
+          document.execCommand("copy");
+        }
+        copyStatus.textContent = "✅ បានចម្លង!";
+      } catch (err) {
+        console.error(err);
+        copyStatus.textContent = "❌ មិនអាចចម្លងបានទេ";
+      }
+
+      setTimeout(() => {
+        copyStatus.textContent = "";
+      }, 2000);
+    });
+
+    // ---- Initialize ----
+    initProvinces();
+  </script>
+</body>
+</html>
