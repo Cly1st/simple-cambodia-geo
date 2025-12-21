@@ -168,26 +168,16 @@
       <label for="location-text">Location text</label>
       <textarea id="location-text" readonly placeholder="ទីតាំងរបស់អ្នកនឹងបង្ហាញទីនេះ"></textarea>
       <div class="actions">
-        <button id="copy-btn" type="button">
-          📋 ចម្លង
-        </button>
+        <button id="copy-btn" type="button">📋 ចម្លង</button>
         <span id="copy-status" class="status"></span>
       </div>
     </div>
   </div>
 
-  <!-- IMPORTANT: use type="module" so we can import from pumi -->
   <script type="module">
-    // Import data from the pumi library (GitHub: seanghay/pumi-js, npm: pumi)
-    // Docs show this exact browser usage pattern. :contentReference[oaicite:1]{index=1}
-    const {
-      provinces,
-      districts,
-      communes,
-      villages,
-    } = await import("https://unpkg.com/pumi@1.0.3/dist/main.mjs");
+    const { provinces, districts, communes, villages } =
+      await import("https://unpkg.com/pumi@1.0.3/dist/main.mjs");
 
-    // ---- DOM Elements ----
     const provinceSelect = document.getElementById("province");
     const districtSelect = document.getElementById("district");
     const communeSelect = document.getElementById("commune");
@@ -196,19 +186,61 @@
     const copyBtn = document.getElementById("copy-btn");
     const copyStatus = document.getElementById("copy-status");
 
-    // Keep everything in memory
     const provincesData = provinces;
     const districtsData = districts;
     const communesData = communes;
     const villagesData = villages;
 
-    // ---- Helpers ----
     function resetSelect(selectEl, placeholderText) {
       selectEl.innerHTML = "";
       const placeholder = document.createElement("option");
       placeholder.value = "";
       placeholder.textContent = placeholderText;
       selectEl.appendChild(placeholder);
+    }
+
+    // --- Robust helpers ---
+    function isPhnomPenh(prov) {
+      const km = (prov?.name?.km || "").trim();
+      const latin = (prov?.name?.latin || "").trim();
+      return km.includes("ភ្នំពេញ") || /phnom\s*penh/i.test(latin);
+    }
+
+    function stripLeadingUnits(name) {
+      let s = (name || "").trim();
+
+      // remove repeated/stacked prefixes safely
+      const prefixes = [
+        "ភូមិ", "ឃុំ", "សង្កាត់", "ស្រុក", "ខណ្ឌ", "ខេត្ត", "រាជធានី"
+      ];
+
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const p of prefixes) {
+          if (s.startsWith(p)) {
+            s = s.slice(p.length).trimStart();
+            changed = true;
+          }
+        }
+      }
+      return s.trim();
+    }
+
+    function formatVillage(vilNameKm) {
+      // Always "ភូមិ <name>" (prevents "ភូមិភូមិ ...")
+      return `ភូមិ${stripLeadingUnits(vilNameKm)}`;
+    }
+
+    function formatAdmin(unit, nameKm) {
+      // Ensures exactly one correct unit (prevents "ឃុំសង្កាត់..." or "ស្រុកខណ្ឌ...")
+      return `${unit}${stripLeadingUnits(nameKm)}`;
+    }
+
+    function formatProvince(prov, pp) {
+      if (pp) return "ភ្នំពេញ";
+      // For other provinces, remove leading "ខេត្ត" etc. and show plain name (e.g. "សៀមរាប")
+      return stripLeadingUnits(prov?.name?.km || "");
     }
 
     function updateLocationText() {
@@ -232,36 +264,31 @@
         return;
       }
 
-      // Use Khmer unit names from data if available, fallback to generic labels
-      const provUnit = (prov.unit && prov.unit.km) || "ខេត្ត/រាជធានី";
-      const distUnit = (dist.unit && dist.unit.km) || "ស្រុក/ខណ្ឌ";
-      const comUnit = (com.unit && com.unit.km) || "ឃុំ/សង្កាត់";
-      const vilUnit = (vil.unit && vil.unit.km) || "ភូមិ";
+      const pp = isPhnomPenh(prov);
 
-      const text =
-        `${vilUnit}${vil.name.km} ` +
-        `${comUnit}${com.name.km} ` +
-        `${distUnit}${dist.name.km} ` +
-        `${prov.name.km}`;
+      const text = [
+        formatVillage(vil.name.km),
+        formatAdmin(pp ? "សង្កាត់" : "ឃុំ", com.name.km),
+        formatAdmin(pp ? "ខណ្ឌ" : "ស្រុក", dist.name.km),
+        formatProvince(prov, pp),
+      ].join(" ");
 
       locationText.value = text;
     }
 
     function initProvinces() {
-      // Sort by Khmer name for nicer UX
       const sorted = [...provincesData].sort((a, b) =>
         a.name.km.localeCompare(b.name.km)
       );
 
       sorted.forEach((prov) => {
         const opt = document.createElement("option");
-        opt.value = prov.id; // use ID for relationship
+        opt.value = prov.id;
         opt.textContent = `${prov.name.km} (${prov.name.latin})`;
         provinceSelect.appendChild(opt);
       });
     }
 
-    // ---- Event Listeners ----
     provinceSelect.addEventListener("change", () => {
       const provId = provinceSelect.value;
 
@@ -359,7 +386,6 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(text);
         } else {
-          // Fallback for older browsers
           locationText.select();
           document.execCommand("copy");
         }
@@ -374,7 +400,6 @@
       }, 2000);
     });
 
-    // ---- Initialize ----
     initProvinces();
   </script>
 </body>
